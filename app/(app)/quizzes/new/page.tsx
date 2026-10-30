@@ -8,7 +8,9 @@ import { FloatingBackButton } from "@/components/floating-back-button";
 import { FloatingBar } from "@/components/floating-bar";
 import { ActionButton } from "@/components/action-button";
 import { useSync } from "@/lib/hooks/use-sync";
-import { useStoredString } from "@/lib/hooks/use-stored-string";
+import { setStoredString, useStoredString } from "@/lib/hooks/use-stored-string";
+import { CREATION_LEVEL_KEY } from "@/lib/creation-level";
+import { CreationAssistant, type CreationMode } from "@/components/creation-assistant";
 import { LANGUAGES, getLanguageLabel } from "@/lib/languages";
 import { VOICES } from "@/lib/voice-catalog";
 import { voiceName } from "@/lib/voice-names";
@@ -34,7 +36,12 @@ function NewQuizContent() {
   const [mode, setMode] = useState<QuizMode>("tense_family");
   const [title, setTitle] = useState("Recognize English tense families");
   const [description, setDescription] = useState(DEFAULT_DESCRIPTION);
-  const [level, setLevel] = useState("B1");
+  const level = useStoredString(CREATION_LEVEL_KEY, "B1");
+  const [creationMode, setCreationMode] = useState<CreationMode>("ai");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
   const [questionLanguageDraft, setQuestionLanguageDraft] = useState<string | null>(null);
   const questionLanguage = questionLanguageDraft ?? course?.sourceLanguage ?? "cs";
   const [answerLanguage, setAnswerLanguage] = useState("en");
@@ -66,6 +73,27 @@ function NewQuizContent() {
     }
   }
 
+  async function prepareSettings() {
+    if (!course || isPreparing || aiPrompt.trim().length < 5) return;
+    setIsPreparing(true);
+    setPrepareError(false);
+    try {
+      const res = await fetch("/api/creation-settings", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "quiz", classId: course.id, level, prompt: aiPrompt }) });
+      if (!res.ok) throw new Error("Settings request failed");
+      const data = await res.json() as { settings: { mode: QuizMode; title: string; description: string; questionLanguage: string; answerLanguage: string; options: string[] } };
+      setMode(data.settings.mode);
+      setTitle(data.settings.title);
+      setDescription(data.settings.description);
+      setQuestionLanguageDraft(data.settings.questionLanguage);
+      setAnswerLanguage(data.settings.answerLanguage);
+      if (data.settings.mode === "custom") setCustomOptions(data.settings.options);
+      setSettingsReady(true);
+      setCreationMode("details");
+    } catch { setPrepareError(true); }
+    finally { setIsPreparing(false); }
+  }
+
   return <>
     <FloatingBackButton href="/quizzes" label="Back to quizzes" />
     <div className="w-full max-w-2xl mx-auto min-h-svh p-6 pt-22 pb-44 space-y-6">
@@ -76,6 +104,10 @@ function NewQuizContent() {
           {sync?.classes.map((item) => <option key={item.id} value={item.id}>{getLanguageLabel(item.sourceLanguage)} → {getLanguageLabel(item.targetLanguage)}</option>)}
         </select>
       </label>
+      <CreationAssistant mode={creationMode} onModeChange={setCreationMode} prompt={aiPrompt} onPromptChange={setAiPrompt}
+        level={level} onLevelChange={(value) => setStoredString(CREATION_LEVEL_KEY, value)} onPrepare={() => void prepareSettings()}
+        isPreparing={isPreparing} error={prepareError} ready={settingsReady} subject="quiz" />
+      {creationMode === "details" && <>
       <div>
         <p className="mb-2 text-xs text-muted-foreground">Quiz type</p>
         <div className="flex flex-wrap gap-2">
@@ -127,24 +159,19 @@ function NewQuizContent() {
           </div>
         </div>}
       </div>
-      <div>
-        <p className="mb-2 text-xs text-muted-foreground">Level</p>
-        <div className="flex flex-wrap gap-2">{["A1", "A2", "B1", "B2", "C1", "C2"].map((value) =>
-          <button key={value} type="button" aria-pressed={level === value} onClick={() => setLevel(value)}
-            className={`rounded-full px-3 py-1.5 text-xs ${level === value ? "bg-primary text-primary-foreground" : "bg-card"}`}>{value}</button>)}</div>
-      </div>
       <label className="block text-xs text-muted-foreground">Question voice
         <select value={voiceId} onChange={(event) => setVoiceId(event.target.value)}
           className="mt-2 block w-full rounded-xl border border-border/50 bg-card px-4 py-3 text-sm text-foreground">
           {VOICES.map((voice) => <option key={voice.id} value={voice.id}>{voiceName(voice.id, questionLanguage)}</option>)}
         </select>
       </label>
+      </>}
     </div>
-    <FloatingBar>
+    {creationMode === "details" && <FloatingBar>
       <ActionButton onClick={() => void createQuiz()} disabled={!valid || isCreating}
         icon={isCreating ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowRight className="h-5 w-5" />}>
         {isCreating ? "Creating quiz…" : failed ? "Try again" : "Create quiz"}
       </ActionButton>
-    </FloatingBar>
+    </FloatingBar>}
   </>;
 }

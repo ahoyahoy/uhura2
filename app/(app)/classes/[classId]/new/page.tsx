@@ -14,8 +14,9 @@ import { voiceVolume } from "@/lib/voice-volume";
 import { setStoredString, useStoredString } from "@/lib/hooks/use-stored-string";
 import { useSync } from "@/lib/hooks/use-sync";
 import { voiceName } from "@/lib/voice-names";
+import { CreationAssistant, type CreationMode } from "@/components/creation-assistant";
+import { CREATION_LEVEL_KEY } from "@/lib/creation-level";
 
-const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 const GOALS = [
   { id: "situation", label: "Situation" },
   { id: "vocabulary", label: "Word / phrase" },
@@ -81,7 +82,12 @@ export default function NewTopicPage() {
   const [imageName, setImageName] = useState("");
   const [imageError, setImageError] = useState("");
   const [isReadingImage, setIsReadingImage] = useState(false);
-  const [level, setLevel] = useState("B1");
+  const level = useStoredString(CREATION_LEVEL_KEY, "B1");
+  const [creationMode, setCreationMode] = useState<CreationMode>("ai");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
   const [goalKind, setGoalKind] = useState("situation");
   const [focus, setFocus] = useState("");
   const [practiceStyle, setPracticeStyle] = useState("varied");
@@ -144,6 +150,26 @@ export default function NewTopicPage() {
     );
   }
 
+  async function prepareSettings() {
+    if (!targetLanguage || isPreparing || aiPrompt.trim().length < 5) return;
+    setIsPreparing(true);
+    setPrepareError(false);
+    try {
+      const response = await fetch("/api/creation-settings", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "topic", classId, level, prompt: aiPrompt }) });
+      if (!response.ok) throw new Error("Settings request failed");
+      const data = await response.json() as { settings: { description: string; goalKind: string; focus: string; practiceStyle: string; register: string } };
+      setDescription(data.settings.description);
+      setGoalKind(data.settings.goalKind);
+      setFocus(data.settings.focus);
+      setPracticeStyle(data.settings.practiceStyle);
+      setRegister(data.settings.register);
+      setSettingsReady(true);
+      setCreationMode("details");
+    } catch { setPrepareError(true); }
+    finally { setIsPreparing(false); }
+  }
+
   return (
     <div className="flex flex-col items-stretch min-h-svh w-full max-w-2xl mx-auto p-6 pb-44">
       <FloatingBackButton href={`/classes/${classId}`} label="Back to course" />
@@ -151,7 +177,13 @@ export default function NewTopicPage() {
 
       <h1 className="mt-auto mb-12 text-4xl font-normal">New Topic</h1>
 
-      <div className="space-y-4 mb-8">
+      <div className="mb-8">
+        <CreationAssistant mode={creationMode} onModeChange={setCreationMode} prompt={aiPrompt} onPromptChange={setAiPrompt}
+          level={level} onLevelChange={(value) => setStoredString(CREATION_LEVEL_KEY, value)} onPrepare={() => void prepareSettings()}
+          isPreparing={isPreparing} error={prepareError} ready={settingsReady} subject="topic" />
+      </div>
+
+      {creationMode === "details" && <div className="space-y-4 mb-8">
         <button
           type="button"
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -260,26 +292,6 @@ export default function NewTopicPage() {
           </div>
         </div>
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">Level</p>
-          <div className="flex flex-wrap gap-2">
-            {LEVELS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={level === l}
-                className={`px-3 py-1.5 text-xs rounded-full transition-colors ${
-                  level === l
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card hover:bg-primary/10"
-                }`}
-                onClick={() => setLevel(l)}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-2">
           <p className="text-xs text-muted-foreground">Voices · choose one or more. Samples speak the language of this course.</p>
           <div className="grid grid-cols-2 gap-2">
             {targetLanguage ? VOICES.map((voice) => {
@@ -304,9 +316,9 @@ export default function NewTopicPage() {
             }) : <div className="col-span-2 flex justify-center py-4"><Loader2 aria-label="Loading voices" className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
           </div>
         </div>
-      </div>
+      </div>}
 
-      <FloatingBar>
+      {creationMode === "details" && <FloatingBar>
         <ActionButton
           onClick={handleSubmit}
           disabled={createTopic.isPending || isReadingImage || !targetLanguage || (!description.trim() && !imageData) || ((goalKind === "vocabulary" || goalKind === "contrast") && !focus.trim() && !imageData) || voiceIds.length === 0}
@@ -314,7 +326,7 @@ export default function NewTopicPage() {
         >
           {createTopic.isPending ? "Generating..." : createTopic.isError ? "Try again" : "Create topic"}
         </ActionButton>
-      </FloatingBar>
+      </FloatingBar>}
     </div>
   );
 }
