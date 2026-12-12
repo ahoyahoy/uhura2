@@ -14,7 +14,6 @@ import { CreationAssistant, type CreationMode } from "@/components/creation-assi
 import { LANGUAGES, getLanguageLabel } from "@/lib/languages";
 import { VOICES } from "@/lib/voice-catalog";
 import { voiceName } from "@/lib/voice-names";
-import { DEFAULT_VOICE_ID } from "@/lib/voices";
 import { tenseOptions, type QuizMode } from "@/lib/quiz-config";
 
 const DEFAULT_DESCRIPTION = "Recognize which of the four English tense families best expresses the situation. Use short natural examples with clear time or result clues, varied everyday contexts, and all four answer types.";
@@ -46,7 +45,7 @@ function NewQuizContent() {
   const questionLanguage = questionLanguageDraft ?? course?.sourceLanguage ?? "cs";
   const [answerLanguage, setAnswerLanguage] = useState("en");
   const [customOptions, setCustomOptions] = useState(["", "", "", ""]);
-  const [voiceId, setVoiceId] = useState<string>(DEFAULT_VOICE_ID);
+  const [voiceId, setVoiceId] = useState<string>(VOICES[0].id);
   const [isCreating, setIsCreating] = useState(false);
   const [failed, setFailed] = useState(false);
   const options = mode === "tense_family" ? tenseOptions(answerLanguage) ?? []

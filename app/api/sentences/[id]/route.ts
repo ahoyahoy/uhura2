@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
+import { BOOK_GOAL } from "@/lib/book";
 import { auth } from "@/lib/auth";
 import { db } from "@/db";
 import { sentence, sentenceProgress, topic } from "@/db/schema";
@@ -10,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 async function ownedSentence(id: string, userId: string) {
   const [row] = await db.select({ id: sentence.id }).from(sentence)
     .innerJoin(topic, eq(topic.id, sentence.topicId))
-    .where(and(eq(sentence.id, id), eq(topic.userId, userId), isNull(topic.deletedAt)));
+    .where(and(eq(sentence.id, id), ne(topic.goalKind, BOOK_GOAL), eq(topic.userId, userId), isNull(topic.deletedAt)));
   return row;
 }
 

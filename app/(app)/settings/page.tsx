@@ -25,7 +25,7 @@ const renderingOnServer = () => false;
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(subscribe, mountedOnClient, renderingOnServer);
-  const gradeStyle = useStoredString("gradeStyle", "numbers");
+  const gradeStyle = useStoredString("gradeStyle", "letters");
 
   function handleGradeStyle(value: string) {
     setStoredString("gradeStyle", value);

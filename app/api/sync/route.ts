@@ -1,3 +1,5 @@
+import { personalLesson } from "@/lib/personal-lesson";
+import { BOOK_GOAL } from "@/lib/book";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -35,6 +37,7 @@ export async function GET() {
         description: topic.description,
         level: topic.level,
         goalKind: topic.goalKind,
+        referenceNotes: topic.referenceNotes,
         focus: topic.focus,
         practiceStyle: topic.practiceStyle,
         register: topic.register,
@@ -75,5 +78,11 @@ export async function GET() {
       .where(eq(sentenceProgress.userId, userId)),
   ]);
 
-  return NextResponse.json({ classes, topics, sentences, progress });
+  const summaries = topics.map(({referenceNotes, ...row}) => {
+    if (row.goalKind === BOOK_GOAL && row.focus.startsWith("personal-") && !row.deletedAt) {
+      return { ...row, bookLesson: personalLesson(referenceNotes).lesson };
+    }
+    return row;
+  });
+  return NextResponse.json({ classes, topics:summaries, sentences, progress });
 }

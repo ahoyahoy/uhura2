@@ -1,5 +1,6 @@
 "use client";
 
+import { BOOK_GOAL } from "@/lib/book";
 import { useMemo } from "react";
 import { useSync } from "./use-sync";
 
@@ -27,7 +28,7 @@ export function useTopicsWithCounts(classId: string) {
     const now = new Date();
 
     return data.topics
-      .filter((t) => t.classId === classId)
+      .filter((t) => t.classId === classId && t.goalKind !== BOOK_GOAL)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .map((t) => {
         const topicSentences = data.sentences.filter((s) => s.topicId === t.id);

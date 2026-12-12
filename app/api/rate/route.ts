@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { db } from "@/db";
-import { sentenceProgress } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { sentence, sentenceProgress, topic } from "@/db/schema";
+import { eq, and, isNull } from "drizzle-orm";
 import {
   type Grade,
   getNextLevel,
@@ -16,13 +16,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null) ?? {};
   const sentenceId = body.sentenceId as string;
   const grade = Number(body.grade) as Grade;
 
-  if (![1, 2, 3, 4, 5].includes(grade)) {
+  if (typeof sentenceId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(sentenceId)
+    || ![1, 2].includes(grade)) {
     return NextResponse.json({ error: "Invalid grade" }, { status: 400 });
   }
+
+  const [owned] = await db.select({ id: sentence.id }).from(sentence)
+    .innerJoin(topic, eq(topic.id, sentence.topicId))
+    .where(and(eq(sentence.id, sentenceId), eq(topic.userId, session.user.id), isNull(topic.deletedAt)));
+  if (!owned) return NextResponse.json({ error: "Sentence not found" }, { status: 404 });
 
   // Find or create progress
   const [existing] = await db

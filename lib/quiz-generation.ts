@@ -1,9 +1,10 @@
+import { TEACHER_MODEL } from "@/lib/ai-models";
 import { openai } from "@/lib/openai";
 import { getLanguageLabel } from "@/lib/languages";
 import { getLevelDescription } from "@/lib/level-descriptions";
 import { QUIZ_BATCH_SIZE, type QuizItem, type QuizPlan } from "@/lib/quiz-config";
 
-const MODEL = "gpt-6-luna";
+const MODEL = TEACHER_MODEL;
 const MAX_REQUEST_BYTES = 28_000;
 
 const responseSchema = {

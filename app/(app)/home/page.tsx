@@ -1,5 +1,6 @@
 "use client";
 
+import { BookHome } from "@/components/book-home";
 import { useMemo } from "react";
 import { Loader2, ChevronDown } from "lucide-react";
 import { useSync } from "@/lib/hooks/use-sync";
@@ -12,7 +13,7 @@ export default function HomePage() {
   const { data, isLoading } = useSync();
   const classId = useStoredString("lastClassId", null);
 
-  const cls = data?.classes.find((c) => c.id === classId) ?? data?.classes[0];
+  const cls = data?.classes.find((c) => c.id === classId) ?? data?.classes.find(c => c.sourceLanguage === "cs" && c.targetLanguage === "en") ?? data?.classes[0];
 
   const greeting = useMemo(() => {
     if (!cls) return "";
@@ -25,6 +26,10 @@ export default function HomePage() {
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
       </div>
     );
+  }
+
+  if (data && cls?.sourceLanguage === "cs" && cls.targetLanguage === "en") {
+    return <BookHome data={data} classId={cls.id} />;
   }
 
   return (

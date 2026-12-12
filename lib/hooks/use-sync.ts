@@ -49,6 +49,7 @@ async function fetchAndPersist(signal: AbortSignal): Promise<SyncData> {
       description: t.description,
       level: t.level,
       goalKind: t.goalKind,
+      bookLesson: t.bookLesson,
       focus: t.focus,
       practiceStyle: t.practiceStyle,
       register: t.register,

@@ -1,3 +1,4 @@
+import type { Lesson } from "./book";
 import Dexie, { type EntityTable } from "dexie";
 
 export interface IDBClass {
@@ -13,6 +14,7 @@ export interface IDBTopic {
   title: string;
   description: string;
   level: string;
+  bookLesson?: Lesson;
   goalKind?: string;
   focus?: string;
   practiceStyle?: string;

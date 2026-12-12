@@ -3,7 +3,8 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { db } from "@/db";
 import { topic, sentence, sentenceProgress } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, ne } from "drizzle-orm";
+import { BOOK_GOAL } from "@/lib/book";
 
 export async function DELETE(
   _req: NextRequest,
@@ -19,7 +20,7 @@ export async function DELETE(
   const [t] = await db
     .select()
     .from(topic)
-    .where(and(eq(topic.id, id), eq(topic.userId, session.user.id)));
+    .where(and(eq(topic.id, id), ne(topic.goalKind, BOOK_GOAL), eq(topic.userId, session.user.id)));
 
   if (!t) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });

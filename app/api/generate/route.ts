@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { db } from "@/db";
 import { sentence, topic, languageClass, topicGeneration } from "@/db/schema";
 import { and, eq, isNull, ne } from "drizzle-orm";
+import { BOOK_GOAL } from "@/lib/book";
 import { generateSentenceBatch, type GoalKind, type PracticeStyle, type Register } from "@/lib/sentence-generation";
 import { DEFAULT_VOICE_ID, pickVoice } from "@/lib/voices";
 import { generationError } from "@/lib/generation-error";
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
   }
   const [row] = await db.select({ lesson: topic, cls: languageClass })
     .from(topic).innerJoin(languageClass, eq(topic.classId, languageClass.id))
-    .where(and(eq(topic.id, body.topicId), eq(topic.userId, session.user.id), eq(languageClass.userId, session.user.id), isNull(topic.deletedAt)));
+    .where(and(eq(topic.id, body.topicId), ne(topic.goalKind, BOOK_GOAL), eq(topic.userId, session.user.id), eq(languageClass.userId, session.user.id), isNull(topic.deletedAt)));
   if (!row) return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
 
   // One paid generation at a time per lesson, including across server instances.
